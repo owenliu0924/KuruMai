@@ -100,7 +100,6 @@ export function Studio({ ctx, playerOnly = false }: { ctx: ElementContext; playe
       const list = await listCharts().catch(() => []);
       const id = list.find((x) => x.id === last)?.id ?? list[0]?.id;
       if (id) await open(id);
-      else host.setAttribute('src', new URL('demo/', p.assetsBase + (p.assetsBase.endsWith('/') ? '' : '/')).href);
     })();
   }, []);
 

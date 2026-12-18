@@ -56,7 +56,7 @@ it('draws the playfield once the skin is ready', async () => {
     const p = new Player(main as unknown as HTMLCanvasElement, { autoResize: false, assetsBase: pathToFileURL(join(root, 'public') + '/').href });
     await p.whenReady();
     expect(p.isReady).toBe(true);
-    await p.load({ maidata: readFileSync(join(root, 'public/demo/maidata.txt'), 'utf8') });
+    await p.load({ maidata: readFileSync(join(root, 'tests/fixtures/sample.txt'), 'utf8') });
     p.seek(4);
     (p as unknown as { tick(): void }).tick();
     const d = main.getContext('2d').getImageData(0, 0, 540, 540).data;

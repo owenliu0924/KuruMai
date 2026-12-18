@@ -43,7 +43,7 @@ class FakeAudioContext {
 Object.assign(globalThis, { AudioContext: FakeAudioContext, OfflineAudioContext: FakeAudioContext });
 globalThis.fetch = (async () => new Response('', { status: 404 })) as typeof fetch;
 
-const demo = readFileSync(resolve(process.cwd(), 'public/demo/maidata.txt'), 'utf8');
+const demo = readFileSync(resolve(process.cwd(), 'tests/fixtures/sample.txt'), 'utf8');
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 async function until<T>(f: () => T, ms = 3000): Promise<T> {
   const end = Date.now() + ms;

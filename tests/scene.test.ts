@@ -20,7 +20,7 @@ describe('scene', () => {
   });
 
   it('counts every judged note once in the combo', () => {
-    const md = parseMaidata(readFileSync('public/demo/maidata.txt', 'utf8'));
+    const md = parseMaidata(readFileSync('tests/fixtures/sample.txt', 'utf8'));
     for (const d of md.difficulties) {
       const c = compileChart(parseChart(d.text).chart);
       const s = buildScene(c);

@@ -7,7 +7,7 @@ import { serializeChart } from '../src/core/simai/serialize';
 import { compileChart } from '../src/core/compile';
 
 const CHARTS = '/tmp/refs/mplay/Assets/StreamingAssets/MaiCharts/Original';
-const files: string[] = ['public/demo/maidata.txt'];
+const files: string[] = ['tests/fixtures/sample.txt'];
 if (existsSync(CHARTS)) for (const d of readdirSync(CHARTS)) {
   const f = join(CHARTS, d, 'maidata.txt');
   if (existsSync(f)) files.push(f);

@@ -20,6 +20,5 @@
   under the SIL OFL 1.1. The renderer also asks for FOT-NewRodin, which is a
   commercial font and is not shipped; it falls back to the system font.
   `Jua-Regular.ttf` (Woowahan Brothers, SIL OFL 1.1) is kept but no longer used by default.
-- **Neon Circuit** demo song — original, CC0 (see `public/demo/README.txt`).
 - maimai is a trademark of SEGA. The note art derives from the game; KuruMai is
   an unofficial fan tool.
