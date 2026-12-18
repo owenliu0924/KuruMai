@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KuruMai · Editor embed</title>
+    <style>
+      body { margin: 0; padding: 24px; background: #0d0d0d; color: #ececec; font: 15px/1.6 system-ui, sans-serif; }
+      main { max-width: 1280px; margin: 0 auto; }
+      mai-chart { --mc-height: 760px; border: 1px solid #2f2f2f; border-radius: 16px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Player + editor</h1>
+      <p>The editor reflows by its own width: three columns when wide, a side drawer when medium, sheets and a bottom tool bar on phones.</p>
+      <mai-chart mode="editor" src="../demo/"></mai-chart>
+    </main>
+    <script type="module" src="../src/index.ts"></script>
+  </body>
+</html>

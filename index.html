@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="color-scheme" content="dark" />
+    <title>KuruMai</title>
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="KuruMai is a maimai DX chart player, editor, and studio that runs in the browser. Open or drop a chart folder, maidata.txt or zip to watch it play on the ring, edit notes on a timeline, and test play." />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d0d0d; color: #ececec; overscroll-behavior: none; }
+      mai-chart { position: fixed; inset: 0; width: 100%; height: 100%; --mc-height: 100%; }
+    </style>
+  </head>
+  <body>
+    <!-- Query string: ?mode=player|editor|studio&src=<url of a chart folder, maidata.txt or .zip>&difficulty=5 -->
+    <mai-chart id="app" mode="studio"></mai-chart>
+    <script type="module" src="./src/app.ts"></script>
+  </body>
+</html>

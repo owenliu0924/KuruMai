@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KuruMai · API</title>
+    <style>
+      body { margin: 0; padding: 24px; background: #0d0d0d; color: #ececec; font: 14px/1.6 system-ui, sans-serif; }
+      main { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; }
+      @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+      mai-chart { width: 100%; border-radius: 16px; overflow: hidden; }
+      button, input, textarea { font: inherit; color: inherit; background: #212121; border: 1px solid #2f2f2f; border-radius: 10px; padding: 6px 12px; }
+      textarea { width: 100%; box-sizing: border-box; height: 180px; font-family: ui-monospace, monospace; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+      #log { font-family: ui-monospace, monospace; font-size: 12px; color: #a3a3a3; height: 160px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <mai-chart id="mc" mode="player" controls="none"></mai-chart>
+      <section>
+        <h1>Programmatic control</h1>
+        <div class="row">
+          <button id="play">play()</button><button id="pause">pause()</button>
+          <button id="seek">currentTime = 30</button><button id="slow">playbackRate = 0.5</button>
+          <label><input type="file" id="file" accept=".zip,.adx" /> loadZip(file)</label>
+        </div>
+        <div class="row"><input id="t" type="range" min="0" max="100" step="0.01" value="0" style="flex:1" /><span id="time">0.00</span></div>
+        <p>Paste simai and press <b>Load</b>: <code>load({ maidata, audio })</code></p>
+        <textarea id="txt">&title=API demo
+&first=0
+&inote_5=(150){4}
+1,2,3,4,
+{8}1h[4:1],,5,6,7,8,1-5[4:1],,
+{4}1/5,2/6,3/7,4/8,
+E</textarea>
+        <div class="row"><button id="load">Load</button><button id="png">captureFrame()</button></div>
+        <div id="log"></div>
+      </section>
+    </main>
+    <script type="module">
+      import '../src/index.ts';
+      const mc = document.getElementById('mc');
+      const log = (s) => (document.getElementById('log').textContent = s + '\n' + document.getElementById('log').textContent);
+      const $ = (id) => document.getElementById(id);
+      $('play').onclick = () => mc.play();
+      $('pause').onclick = () => mc.pause();
+      $('seek').onclick = () => (mc.currentTime = 30);
+      $('slow').onclick = () => (mc.playbackRate = mc.playbackRate === 1 ? 0.5 : 1);
+      $('file').onchange = (e) => e.target.files[0] && mc.loadZip(e.target.files[0]);
+      $('load').onclick = () => mc.load({ maidata: $('txt').value });
+      $('png').onclick = async () => window.open(URL.createObjectURL(await mc.captureFrame({ size: 720 })));
+      const range = $('t');
+      range.oninput = () => (mc.currentTime = mc.startTime + (range.value / 100) * (mc.duration - mc.startTime));
+      mc.addEventListener('timeupdate', () => {
+        $('time').textContent = mc.currentTime.toFixed(2);
+        range.value = ((mc.currentTime - mc.startTime) / (mc.duration - mc.startTime)) * 100;
+      });
+      for (const ev of ['ready', 'load', 'play', 'pause', 'ended', 'seek', 'change', 'error']) mc.addEventListener(ev, (e) => log(`${ev} ${JSON.stringify(e.detail ?? {}).slice(0, 80)}`));
+      mc.load({ maidata: $('txt').value });
+    </script>
+  </body>
+</html>
