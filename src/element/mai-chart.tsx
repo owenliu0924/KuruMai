@@ -149,6 +149,8 @@ export class MaiChartElement extends HTMLElement {
     };
     this.addEventListener('keydown', (e) => this.onKey(e));
     this.addEventListener('pointerdown', this.onPointerFocus, true);
+    this.addEventListener('touchstart', () => this.player.audio.unlock(), { capture: true, passive: true });
+    this.addEventListener('pointerdown', () => this.player.audio.unlock(), true);
     this.addEventListener('dragenter', (e) => this.onDrag(e, 1));
     this.addEventListener('dragleave', (e) => this.onDrag(e, -1));
     this.addEventListener('dragover', (e) => {

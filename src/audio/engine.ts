@@ -175,10 +175,43 @@ export class AudioEngine {
     s.onended = () => this.sources.delete(s);
   };
   private timer: ReturnType<typeof setInterval> | null = null;
+  private unlocked = false;
 
   constructor(ctx?: AudioContext, volumes: Volumes = DEFAULT_VOLUMES) {
     this.ctx = ctx ?? new AudioContext({ latencyHint: 'interactive' });
     this.mix = createMix(this.ctx, volumes);
+  }
+
+  /**
+   * Synchronously unlocks WebAudio inside a user gesture (iOS Safari & Android Chrome):
+   * - Sets AudioSession type to 'playback' (iOS 17+ plays audio even if the hardware mute switch is on)
+   * - Resumes suspended/interrupted AudioContext
+   * - Plays a 1-sample silent buffer to wake the iOS audio hardware immediately
+   */
+  unlock() {
+    try {
+      const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { audioSession?: { type: string } }) : null;
+      if (nav?.audioSession && nav.audioSession.type !== 'playback') {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      /* ignore */
+    }
+    if (this.ctx.state !== 'running') {
+      void this.ctx.resume().catch(() => {});
+    }
+    if (!this.unlocked) {
+      this.unlocked = true;
+      try {
+        const b = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 44100);
+        const s = this.ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(this.ctx.destination);
+        s.start(0);
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   get isPlaying() {
@@ -249,6 +282,7 @@ export class AudioEngine {
 
   async start(chartTime: number, rate = this.rate, quick = false) {
     this.halt();
+    this.unlock();
     if (this.ctx.state !== 'running') {
       await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 350))]);
     }

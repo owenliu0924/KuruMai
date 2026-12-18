@@ -655,10 +655,8 @@ export class Player extends EventTarget {
     this.starting = true;
     this.emit('starting', { starting: true });
     try {
-      // Unlock WebAudio synchronously inside the user gesture (critical on mobile Safari/Chrome)
-      if (this.audio.ctx.state !== 'running') {
-        void this.audio.ctx.resume().catch(() => {});
-      }
+      // Unlock WebAudio synchronously inside the user gesture (critical on iOS Safari/Chrome)
+      this.audio.unlock();
       // Load SFX in the background without blocking playback start
       if (!this.sfxReady) {
         this.sfxReady = loadSfxFor(this.audio.ctx, this.assetsBase)
