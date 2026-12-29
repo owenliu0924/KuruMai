@@ -4,6 +4,23 @@ import { parseChart, type Diagnostic } from '../core/simai/parse';
 import { serializeChart } from '../core/simai/serialize';
 import type { TimingMap } from '../core/timing';
 
+/** The compiler takes the first explicit wait or custom BPM on each path. */
+export function slideTimingSegment(path: SlidePath) {
+  return path.segments.find(s => s.dur?.wait !== undefined || s.dur?.bpm !== undefined)
+    ?? path.segments[path.segments.length - 1];
+}
+
+export function setSlideWait(note: Note, seconds: number | undefined) {
+  if (note.kind !== 'slide') return;
+  for (const path of note.paths) {
+    const segment = slideTimingSegment(path);
+    for (const s of path.segments) if (s.dur) delete s.dur.wait;
+    if (seconds === undefined) continue;
+    segment.dur ??= { div: 4, num: 1 };
+    segment.dur.wait = Math.max(0, Math.round(seconds * 1000) / 1000);
+  }
+}
+
 export type Tool = 'select' | 'tap' | 'hold' | 'slide' | 'touch' | 'touchHold';
 
 /** Flags applied to newly placed notes. */

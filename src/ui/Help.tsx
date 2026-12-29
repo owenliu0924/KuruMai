@@ -49,6 +49,7 @@ const GESTURES_EDITOR: Row[] = [
   ['twoFingerTap', 'kUndo'],
   ['dragEmpty', 'gPan'],
   ['dragNoteEnd', 'gResize'],
+  ['dragSlideStart', 'slideWait'],
   ['longPress', 'gRingMenu'],
 ];
 
@@ -93,6 +94,7 @@ export const EDITOR_TOUR: TourStep[] = [
   { target: '[data-tour="stage"]', title: 'tourRingTitle', body: 'tourRing' },
   { target: '[data-tour="tools"]', title: 'tourToolsTitle', body: 'tourTools' },
   { target: '[data-tour="timeline"], .timeline', title: 'tourTimelineTitle', body: 'tourTimeline' },
+  { target: '[data-tour="timeline"], .timeline', title: 'slideWait', body: 'tourSlideWait' },
   { target: '[data-tour="transport"] .transport', title: 'tourTransportTitle', body: 'tourTransport' },
   { target: '[data-tour="test"]', title: 'testPlay', body: 'tourTest' },
   { target: '[data-tour="layout"]', title: 'tourLayoutTitle', body: 'tourLayout' },
