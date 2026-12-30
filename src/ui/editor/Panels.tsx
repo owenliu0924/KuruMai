@@ -4,7 +4,7 @@ import { getField } from '../../core/maidata';
 import { DIFFICULTY_NAMES, type Dur, type Note, type TimingKind } from '../../core/model';
 import { parseNote, parseTimingPoint } from '../../core/simai/parse';
 import { noteText } from '../../core/simai/serialize';
-import { getFlag, type Editor, type NoteId } from '../../editor/editor';
+import { getFlag, setSlideWait, slideTimingSegment, type Editor, type NoteId } from '../../editor/editor';
 import type { ChartFiles } from '../../io/files';
 import { SENSORS } from '../../editor/ring';
 import { Toggle } from '../components';
@@ -121,20 +121,11 @@ export function Inspector({ editor, store }: { editor: Editor; store: Store }) {
       {kinds.has('slide') && (() => {
         const firstSlide = sel.find((s) => s.note.kind === 'slide')!;
         const sNote = firstSlide.note as Extract<Note, { kind: 'slide' }>;
-        const curDur = durOf(sNote);
-        const bpmAtNote = store.player.compiled?.timing.bpmAt(editor.timeOf(firstSlide.pos)) || 120;
+        const curDur = slideTimingSegment(sNote.paths[0]).dur;
+        const bpmAtNote = store.player.compiled?.timing.bpmAt(firstSlide.pos) || 120;
         const beatSec = 60 / bpmAtNote;
         const setWait = (w: number | undefined) =>
-          editor.update(ids, (n) => {
-            if (n.kind !== 'slide') return;
-            for (const p of n.paths) {
-              const last = p.segments[p.segments.length - 1];
-              const base: Dur = last.dur ? { ...last.dur } : { div: 4, num: 1 };
-              if (w === undefined) delete base.wait;
-              else base.wait = Math.max(0, Math.round(w * 1000) / 1000);
-              last.dur = base;
-            }
-          }, 'Slide delay');
+          editor.update(ids, (n) => setSlideWait(n, w), 'Slide delay');
         const setHead = (h: 'star' | 'tap' | 'none' | 'sudden') =>
           editor.update(ids, (n) => {
             if (n.kind === 'slide') n.head = h;
@@ -281,9 +272,9 @@ function durOf(n: Note): Dur | undefined {
 function setDur(n: Note, d: Dur) {
   if (n.kind === 'hold' || n.kind === 'touchHold') n.dur = { ...d };
   if (n.kind === 'slide') for (const p of n.paths) {
+    const wait = slideTimingSegment(p).dur?.wait;
     p.segments.forEach((s) => delete s.dur);
-    p.segments[p.segments.length - 1].dur = { ...d, wait: p.segments[p.segments.length - 1].dur?.wait };
-    if (p.segments[p.segments.length - 1].dur!.wait === undefined) delete p.segments[p.segments.length - 1].dur!.wait;
+    p.segments[p.segments.length - 1].dur = wait === undefined ? { ...d } : { ...d, wait };
   }
 }
 

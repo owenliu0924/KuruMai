@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { PNote } from '../../core/compile';
 import { cmp, frac, sub, toNum, type Frac } from '../../core/frac';
 import type { Note } from '../../core/model';
-import { durFromFrac, make, noteId, parseId, rotKey, type Editor, type NoteId } from '../../editor/editor';
+import { setSlideWait, slideTimingSegment, durFromFrac, make, noteId, parseId, rotKey, type Editor, type NoteId } from '../../editor/editor';
 import type { Store } from '../store';
 import { fmtTime } from '../store';
 import { watchLongPress } from './MarkingMenu';
+import { t as translate } from '../i18n';
 import { Icon } from '../icons';
 import { createGridScroller, snapColor, stepDivisor } from './wheelScroll';
 
@@ -58,7 +59,7 @@ function peaks(buf: AudioBuffer, rate = 200): Float32Array {
 }
 
 interface Drag {
-  kind: 'scrub' | 'pan' | 'box' | 'move' | 'resize' | 'place' | 'pinch';
+  kind: 'scrub' | 'pan' | 'box' | 'move' | 'delay' | 'resize' | 'place' | 'pinch';
   x0: number;
   y0: number;
   t0: number;
@@ -73,6 +74,8 @@ interface Drag {
   dPos?: Frac;
   dRow?: number;
   endPos?: Frac;
+  headTime?: number;
+  wait?: number;
   x1?: number;
   y1?: number;
   moved?: boolean;
@@ -179,17 +182,31 @@ export function Timeline({
     });
   }
 
-  function hit(x: number, y: number): { id: NoteId; tail: boolean; n: PNote } | null {
+  // Leave the outer part of the star available for moving a zero-wait slide.
+  function handleRadius(wait: number) {
+    const lh = laneH();
+    return wait * st.pps < Math.max(5, lh * 0.42) ? Math.min(6, lh * 0.3) : 9;
+  }
+
+  function hit(x: number, y: number): { id: NoteId; tail: boolean; delay?: boolean; n: PNote } | null {
     const r = rowAt(y);
     if (r < 0 || r >= ROWS) return null;
     const lh = laneH();
     const rad = Math.max(5, lh * 0.42);
-    let best: { id: NoteId; tail: boolean; n: PNote; d: number } | null = null;
+    let best: { id: NoteId; tail: boolean; delay?: boolean; n: PNote; d: number } | null = null;
     for (const n of visibleNotes()) {
       if (rowOf(n) !== r) continue;
       const x0 = xOf(n.time);
       const len = n.type === 'hold' || n.type === 'touchHold' ? n.dur : n.type === 'slide' ? n.start + n.dur - n.time : 0;
       const x1 = xOf(n.time + len);
+      if (!readonly && n.type === 'slide') {
+        const radius = handleRadius(n.start - n.time);
+        const distance = Math.hypot(x - xOf(n.start), y - rowY(r) - lh / 2);
+        if (distance <= radius && (!best?.delay || distance < best.d)) {
+          best = { id: idOf(n), tail: false, delay: true, n, d: distance };
+        }
+      }
+      if (best?.delay) continue;
       let d = Infinity;
       let tail = false;
       if (len > 0 && Math.abs(x - x1) <= 6) {
@@ -328,6 +345,8 @@ export function Timeline({
     const d = st.drag;
     const rad = Math.max(4, lh * 0.36);
     const notes = visibleNotes();
+    const handles: { x: number; y: number; color: string; wait: number; active: boolean }[] = [];
+
     for (const pass of [0, 1]) {
       for (const n of notes) {
         const id = idOf(n);
@@ -360,8 +379,11 @@ export function Timeline({
         if (n.type === 'slide') {
           // Like Visual maimai: wait on the start lane, then travel to the lane of each
           // segment's end key, with the arrow landing on the end lane.
-          const xs = xOf(n.start + (t - n.time), v0);
-          const xe = xOf(n.start + n.dur + (t - n.time) + extra, v0);
+          const active = d?.kind === 'delay' && d.id === id;
+          const wait = active && d.wait !== undefined ? d.wait : n.start - n.time;
+          const xs = xOf(t + wait, v0);
+          const xe = xOf(t + wait + n.dur + extra, v0);
+          if (!readonly) handles.push({ x: xs, y, color: col, wait, active });
           const shift = row - rowOf(n);
           const laneY = (k: number) => rowY(((k - 1 + shift) % 8 + 8) % 8) + lh / 2;
           const pts: [number, number][] = [[xs, y]];
@@ -408,7 +430,7 @@ export function Timeline({
             g.fillStyle = '#fff';
             g.textBaseline = 'middle';
             const label = n.segments.map((s) => s.slice(1)).join('');
-            txt(g, label, xs + 4, y - rad - 3 < rowY(row) ? y + 0.5 : y - rad, { align: 'left', base: 'middle', dx: 0, dy: 0 });
+            txt(g, label, xs + 9, y - rad - 3 < rowY(row) ? y + 0.5 : y - rad, { align: 'left', base: 'middle', dx: 0, dy: 0 });
           }
           if (n.head === 'none' || n.head === 'sudden') continue;
           // star head drawn by its tap entry when present; a slide with its own head has none
@@ -480,7 +502,9 @@ export function Timeline({
 
     // placement ghost
     const hv = st.hover;
-    if (hv && !d && editor.tool !== 'select' && tm) {
+    const hovered = hv && !d && handles.find(h =>
+      Math.hypot(hv.x - h.x, hv.y - h.y) <= handleRadius(h.wait));
+    if (hv && !hovered && !d && editor.tool !== 'select' && tm) {
       const r = rowAt(hv.y);
       const wantTouch = editor.tool === 'touch' || editor.tool === 'touchHold';
       if (r >= 0 && r < ROWS && (r === 8) === wantTouch) {
@@ -513,6 +537,33 @@ export function Timeline({
       const by = Math.min(d.y0, d.y1);
       g.fillRect(bx, by, Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
       g.strokeRect(bx + 0.5, by + 0.5, Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
+    }
+
+    // Draw above heads and placement ghosts, including when the wait is zero.
+    for (const h of handles) {
+      const hot = h.active || h === hovered;
+      g.beginPath();
+      g.arc(h.x, h.y, Math.min(lh * 0.32, hot ? 6 : 5), 0, Math.PI * 2);
+      g.fillStyle = hot ? '#fff' : '#171717';
+      g.fill();
+      g.strokeStyle = hot ? h.color : '#fff';
+      g.lineWidth = 2;
+      g.stroke();
+      if (hot) upright(g, h.x, h.y, () => {
+        const label = translate('slideWait') + ' ' + h.wait.toFixed(3) + ' s';
+        g.font = '600 12px sans-serif';
+        const width = g.measureText(label).width + 14;
+        const left = Math.max((vertical ? RULER : GUTTER) - (vertical ? h.y : h.x),
+          Math.min(-width / 2, (vertical ? st.h - h.y : st.w - h.x) - width));
+        const top = (vertical ? st.w - h.x : h.y) < 34 ? 10 : -32;
+        g.fillStyle = '#080808';
+        roundRect(g, left, top, width, 22, 5);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(label, left + 7, top + 11);
+      });
     }
 
     // gutter labels
@@ -584,6 +635,11 @@ export function Timeline({
     if (h) {
       if (e.shiftKey || e.ctrlKey || e.metaKey) editor.select([h.id], 'toggle');
       else if (!editor.selection.has(h.id)) editor.select([h.id]);
+      if (h.delay) {
+        st.drag = { ...base, kind: 'delay', id: h.id, headTime: h.n.time };
+        draw();
+        return;
+      }
       st.drag = h.tail
         ? { ...base, kind: 'resize', id: h.id }
         : { ...base, kind: 'move', ids: [...editor.selection], dPos: frac(0), dRow: 0 };
@@ -611,7 +667,7 @@ export function Timeline({
       if (e.pointerType === 'mouse') {
         st.hover = { x, y };
         const h = hit(x, y);
-        cv.current!.style.cursor = h ? (h.tail ? (vertical ? 'ns-resize' : 'ew-resize') : 'grab') : y < RULER ? (vertical ? 'row-resize' : 'col-resize') : editor.tool === 'select' ? 'default' : 'crosshair';
+        cv.current!.style.cursor = h ? (h.tail || h.delay ? (vertical ? 'ns-resize' : 'ew-resize') : 'grab') : y < RULER ? (vertical ? 'row-resize' : 'col-resize') : editor.tool === 'select' ? 'default' : 'crosshair';
         draw();
       }
       return;
@@ -650,6 +706,14 @@ export function Timeline({
         draw();
         return;
       }
+      case 'delay': {
+        if (!tm || !d.moved) return;
+        const target = tOf(x, viewStartFor(d));
+        const time = target <= d.headTime! ? d.headTime! : tm.timeAt(editor.snap(target));
+        d.wait = Math.max(0, Math.round((time - d.headTime!) * 1000) / 1000);
+        draw();
+        return;
+      }
       case 'resize':
       case 'place': {
         if (!tm) return;
@@ -661,7 +725,10 @@ export function Timeline({
           const n = editor.note(id!);
           if (n?.kind === 'slide') {
             // slide end: keep at least one grid step after the wait
-            const minEnd = editor.snap(tm.timeAt(start) + 60 / tm.bpmAt(start) + 0.001);
+            const timing = slideTimingSegment(n.paths[0]).dur;
+            const wait = timing?.wait ?? 60 / (timing?.bpm ?? tm.bpmAt(start));
+            const launch = tm.posAt(tm.timeAt(start) + wait);
+            const minEnd = frac(Math.floor(launch * editor.divisor + 1e-8) + 1, editor.divisor);
             if (cmp(end, minEnd) < 0) end = minEnd;
           }
         }
@@ -721,6 +788,11 @@ export function Timeline({
             editor.select([h.id]);
             if (p.settings.seekOnSelect) p.seek(h.n.time);
           }
+        }
+        break;
+      case 'delay':
+        if (e.type !== 'pointercancel' && d.id && d.wait !== undefined) {
+          editor.update([d.id], (n) => setSlideWait(n, d.wait), 'Slide delay');
         }
         break;
       case 'resize':
@@ -853,17 +925,19 @@ function setLength(n: Note, start: Frac, end: Frac, tm: { timeAt(p: Frac | numbe
   const len = sub(end, start);
   if (c.kind === 'hold' || c.kind === 'touchHold') c.dur = durFromFrac(len);
   else if (c.kind === 'slide') {
-    // the star waits one beat; the written duration is the move time
-    const wait = frac(1, 4);
-    const move = sub(len, wait);
-    if (move.n > 0) {
-      const last = c.paths[0].segments[c.paths[0].segments.length - 1];
-      const segs = c.paths[0].segments;
-      for (const s of segs) delete s.dur;
-      last.dur = durFromFrac(move);
+    const path = c.paths[0];
+    const timing = slideTimingSegment(path).dur;
+    const wait = timing?.wait;
+    const bpm = timing?.bpm;
+    const seconds = tm.timeAt(end) - tm.timeAt(start) - (wait ?? 60 / (bpm ?? tm.bpmAt(start)));
+    if (seconds > 0) {
+      const last = path.segments[path.segments.length - 1];
+      for (const s of path.segments) delete s.dur;
+      if (wait !== undefined) last.dur = { sec: seconds, wait };
+      else if (bpm !== undefined) last.dur = { ...durFromFrac(frac(seconds * bpm / 240)), bpm };
+      else last.dur = durFromFrac(frac(seconds * tm.bpmAt(start) / 240));
     }
   }
-  void tm;
   return c;
 }
 
